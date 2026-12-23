@@ -6,7 +6,8 @@ import { addSamples } from './samples.js';
 
 const hashPassword = promisify(scrypt);
 const COOKIE = 'session';
-const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const SESSION_MS = 7 * 24 * 60 * 60 * 1000; // the longest a session can last
+const IDLE_MS = 15 * 60 * 1000; // it ends sooner after this long without a request
 const CODE_MS = 10 * 60 * 1000;
 const CODE_ATTEMPTS = 5;
 // Each registration sends an email, so there is a limit per address and per visitor.
@@ -46,7 +47,12 @@ const cookieOptions = {
 export function requireUser(db) {
   return async (req, res, next) => {
     const token = readToken(req);
-    const session = token && await db.collection('sessions').findOne({ _id: hashToken(token), expiresAt: { $gt: new Date() } });
+    const now = Date.now();
+    // Every request moves the end of the session further away.
+    const session = token && await db.collection('sessions').findOneAndUpdate(
+      { _id: hashToken(token), expiresAt: { $gt: new Date(now) }, startedAt: { $gt: new Date(now - SESSION_MS) } },
+      { $set: { expiresAt: new Date(now + IDLE_MS) } },
+    );
     req.user = session && await db.collection('users').findOne({ _id: session.userId }, { projection: { password: 0 } });
     if (!req.user) throw new HttpError(401, 'ჯერ შედი ანგარიშში.');
     next();
@@ -58,7 +64,8 @@ export function authRoutes(db, sendCode) {
 
   async function startSession(res, userId) {
     const token = randomBytes(32).toString('hex');
-    await db.collection('sessions').insertOne({ _id: hashToken(token), userId, expiresAt: new Date(Date.now() + SESSION_MS) });
+    const now = Date.now();
+    await db.collection('sessions').insertOne({ _id: hashToken(token), userId, startedAt: new Date(now), expiresAt: new Date(now + IDLE_MS) });
     res.cookie(COOKIE, token, { ...cookieOptions, maxAge: SESSION_MS });
   }
 

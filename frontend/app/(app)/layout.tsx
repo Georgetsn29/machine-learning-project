@@ -5,12 +5,14 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Brand } from '@/components/art';
 import { api, useApi, type User } from '@/lib/api';
+import { useIdleLogout } from '@/lib/idle';
 
 const LINKS = [['/datasets', 'მონაცემები'], ['/models', 'მოდელები']] as const;
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { data: user, error } = useApi<User>('/auth/me');
+  useIdleLogout();
 
   async function logOut() {
     await api('/auth/logout', { method: 'POST' }).catch(() => {});

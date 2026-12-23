@@ -5,7 +5,7 @@ export const DEFAULT_URL = 'mongodb://127.0.0.1:27017';
 // Collections:
 //   users    { name, email, password }
 //   signups  { _id: random, name, email, password, code, attempts, createdAt, ip }   waiting for the emailed code
-//   sessions { _id: token hash, userId, expiresAt }
+//   sessions { _id: token hash, userId, startedAt, expiresAt }
 //   datasets { userId, name, about, icon, sample, target, columns, rowCount, createdAt, openedAt }
 //   rows     { datasetId, n, cells }   one document per table row, since a document is limited to 16 MB
 //   models   { userId, datasetId, target, method, features, result, createdAt }
