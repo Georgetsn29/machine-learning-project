@@ -158,7 +158,8 @@ dialog { width: min(440px, calc(100vw - 32px)); padding: 28px; border: 0; border
 dialog::backdrop { background: rgb(43 42 58 / 45%); }
 dialog h2 { overflow-wrap: anywhere; }
 .countdown { font-variant-numeric: tabular-nums; }
-.dialog-actions { display: flex; align-items: center; gap: 22px; margin-top: 8px; }
+.dialog-actions { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: 8px; }
+.dialog-actions > * { align-self: center; }
 
 @media (max-width: 600px) {
   .wrap { padding-left: 20px; padding-right: 20px; }
