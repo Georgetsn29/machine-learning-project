@@ -7,7 +7,8 @@ import { addSamples } from './samples.js';
 const hashPassword = promisify(scrypt);
 const COOKIE = 'session';
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000; // the longest a session can last
-const IDLE_MS = 15 * 60 * 1000; // it ends sooner after this long without a request
+// The page logs out after 15 idle minutes. The extra one lets "stay" work until the last second.
+const IDLE_MS = 16 * 60 * 1000;
 const CODE_MS = 10 * 60 * 1000;
 const CODE_ATTEMPTS = 5;
 // Each registration sends an email, so there is a limit per address and per visitor.

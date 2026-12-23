@@ -157,6 +157,7 @@ tbody th { font-weight: 500; }
 dialog { width: min(440px, calc(100vw - 32px)); padding: 28px; border: 0; border-radius: 8px; color: var(--ink); }
 dialog::backdrop { background: rgb(43 42 58 / 45%); }
 dialog h2 { overflow-wrap: anywhere; }
+.countdown { font-variant-numeric: tabular-nums; }
 .dialog-actions { display: flex; align-items: center; gap: 22px; margin-top: 8px; }
 
 @media (max-width: 600px) {

@@ -76,7 +76,7 @@ describe('api', { concurrency: 8 }, () => {
     assert.deepEqual((await call('GET', '/auth/me')).data, { name: 'ტესტი', email: 'a@example.com' });
   });
 
-  test('a session ends after 15 idle minutes, and 7 days at most', async () => {
+  test('a session ends when idle, and 7 days at most', async () => {
     const call = await member('idle@example.com');
     const minutes = (n) => new Date(Date.now() + n * 60 * 1000);
     const { _id: userId } = await db.collection('users').findOne({ email: 'idle@example.com' });
@@ -86,7 +86,7 @@ describe('api', { concurrency: 8 }, () => {
     await change({ expiresAt: minutes(1) });
     assert.equal(await me(), 200);
     const { expiresAt } = await db.collection('sessions').findOne({ userId });
-    assert.ok(expiresAt > minutes(14) && expiresAt <= minutes(15), 'a request extends the session');
+    assert.ok(expiresAt > minutes(15) && expiresAt <= minutes(16), 'a request extends the session');
 
     await change({ startedAt: minutes(-7 * 24 * 60 - 1) });
     assert.equal(await me(), 401);

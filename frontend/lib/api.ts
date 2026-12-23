@@ -75,6 +75,11 @@ export async function api<T = null>(path: string, options: { method?: string; js
   throw new Error(data?.error ?? OFFLINE);
 }
 
+export async function logOut(next = '/login') {
+  await api('/auth/logout', { method: 'POST' }).catch(() => {});
+  window.location.assign(next);
+}
+
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : OFFLINE);
 
 // Loads data for a page. While a new path loads, the previous data stays on screen.
