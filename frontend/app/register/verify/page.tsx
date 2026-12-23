@@ -72,7 +72,7 @@ export default function VerifyPage() {
       scene={<LearningScene />}
     >
       <form onSubmit={submit}>
-        <div className="field">
+        <div className="field code-field">
           <label htmlFor="code">კოდი</label>
           <CodeInput ref={input} value={code} onChange={setCode} />
         </div>
