@@ -3,19 +3,20 @@ import { after, before, describe, test } from 'node:test';
 import { ObjectId } from 'mongodb';
 import { createApp } from '../src/app.js';
 import { openDatabase } from '../src/db.js';
-import { startPython } from '../src/python.js';
+import { connectMl } from '../src/ml.js';
+import { startMl } from './start-ml.js';
 
 // Needs a running MongoDB; works in its own temporary database and removes it at the end.
-const python = startPython();
-let server, base, mongo, db;
+let service, server, base, mongo, db;
 before(async () => {
+  service = await startMl();
   ({ client: mongo, db } = await openDatabase({ url: process.env.MONGODB_URL, name: `ml_project_test_${process.pid}` }));
-  server = createApp(db, python).listen(0, '127.0.0.1');
+  server = createApp(db, connectMl({ url: service.url })).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${server.address().port}/api`;
 });
 after(async () => {
-  python.close();
+  service?.stop();
   server?.close();
   await db?.dropDatabase();
   await mongo?.close();
@@ -116,7 +117,7 @@ describe('api', { concurrency: 4 }, () => {
 
   test('bad uploads are refused with a message', async () => {
     const call = await member('bad@example.com');
-    for (const [body, status] of [['', 400], ['a,b\n1,2', 400], [Buffer.from([0xff, 0xfe, 0x00]), 400], ['x'.repeat(5 * 1024 * 1024 + 1), 413]]) {
+    for (const [body, status] of [['', 400], ['a,b\n1,2', 400], [Buffer.from([0xff, 0xfe, 0x00]), 400], ['x'.repeat(4 * 1024 * 1024 + 1), 413]]) {
       const answer = await call('POST', '/datasets', body, 'text/csv');
       assert.equal(answer.status, status);
       assert.ok(answer.data.error);

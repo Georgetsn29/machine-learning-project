@@ -34,7 +34,7 @@ function readToken(req) {
 const cookieOptions = {
   httpOnly: true,
   sameSite: 'lax',
-  secure: process.env.COOKIE_SECURE === 'true',
+  secure: Boolean(process.env.VERCEL) || process.env.COOKIE_SECURE === 'true',
   path: '/',
 };
 

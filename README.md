@@ -8,7 +8,7 @@
 | `backend` | ანგარიშები, ცხრილების შენახვა, API | Node.js, Express, MongoDB |
 | `ml` | ანალიზი და მოდელები | Python, pandas, scikit-learn |
 
-Node.js Python-ს (`ml/worker.py`) თვითონ რთავს და მონაცემებს აწვდის, ცალკე გაშვება არ სჭირდება.
+Python (`ml/app.py`) შიდა სერვისია: მას მხოლოდ Node.js მიმართავს. `npm run dev` სამივე ნაწილს ერთად რთავს.
 
 ## პირველად გაშვება
 
@@ -19,6 +19,11 @@ Node.js Python-ს (`ml/worker.py`) თვითონ რთავს და �
 3. `npm run dev` რთავს საიტს: http://localhost:3000
 
 ტესტები: `npm test`
+
+## Vercel
+
+`vercel.json` აღწერს სამ სერვისს: `frontend`, `backend` და `ml`. ამ უკანასკნელს გარედან მისამართი არ აქვს.
+პროექტის პარამეტრებში საჭიროა ცვლადები `MONGODB_URL` და `MONGODB_DB`.
 
 ## ML კოდი
 

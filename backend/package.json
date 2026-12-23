@@ -6,8 +6,10 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "dev": "node --watch --env-file-if-exists=.env src/server.js",
-    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "concurrently -k -n node,python \"npm run dev:node\" \"npm run ml\"",
+    "dev:node": "node --watch --env-file-if-exists=.env src/server.js",
+    "ml": "uv run --directory ../ml app.py",
+    "start": "concurrently -k -n node,python \"node --env-file-if-exists=.env src/server.js\" \"npm run ml\"",
     "test": "node --env-file-if-exists=.env --test"
   },
   "dependencies": {

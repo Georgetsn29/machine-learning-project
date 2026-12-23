@@ -7,12 +7,12 @@ import { deleteDataset, describe, findDataset, insertDataset, readRows, toId } f
 
 const PAGE_SIZE = 100;
 
-export function createApp(db, python) {
+export function createApp(db, ml) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '100kb' }));
   app.use('/api/auth', authRoutes(db));
-  app.use('/api/datasets', requireUser(db), datasetRoutes(db, python));
+  app.use('/api/datasets', requireUser(db), datasetRoutes(db, ml));
   app.use('/api/models', requireUser(db), modelRoutes(db));
 
   app.use((req, res) => {
@@ -20,7 +20,7 @@ export function createApp(db, python) {
   });
   app.use((error, req, res, next) => {
     if (error instanceof HttpError) return res.status(error.status).json({ error: error.message });
-    if (error.type === 'entity.too.large') return res.status(413).json({ error: 'ფაილი 5 MB-ზე დიდია.' });
+    if (error.type === 'entity.too.large') return res.status(413).json({ error: 'ფაილი 4 MB-ზე დიდია.' });
     if (error.status >= 400 && error.status < 500) return res.status(error.status).json({ error: 'მოთხოვნა არასწორია.' });
     console.error(error);
     res.status(500).json({ error: 'სერვერზე შეცდომა მოხდა. სცადე თავიდან.' });
@@ -30,7 +30,7 @@ export function createApp(db, python) {
 
 const axis = (value) => (typeof value === 'string' ? value : null);
 
-function datasetRoutes(db, python) {
+function datasetRoutes(db, ml) {
   const router = express.Router();
   const find = (req) => findDataset(db, req.user._id, req.params.id);
   const load = async (req) => {
@@ -43,7 +43,7 @@ function datasetRoutes(db, python) {
     res.json(datasets.map(describe));
   });
 
-  router.post('/', express.raw({ type: () => true, limit: '5mb' }), async (req, res) => {
+  router.post('/', express.raw({ type: () => true, limit: '4mb' }), async (req, res) => {
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'ფაილი ცარიელია.');
     let text;
     try {
@@ -54,7 +54,7 @@ function datasetRoutes(db, python) {
     const table = parseCsv(text);
     const name = String(req.query.name ?? '').replace(/\.csv$/i, '').trim().slice(0, 120) || 'ჩემი ცხრილი';
     // The answer is usually in the last column, so start with the last one that can be guessed.
-    const target = (await python.run('targets', table)).at(-1) ?? null;
+    const target = (await ml('targets', table)).at(-1) ?? null;
     res.status(201).json({ id: await insertDataset(db, req.user._id, { name, target, table }) });
   });
 
@@ -66,7 +66,7 @@ function datasetRoutes(db, python) {
   router.get('/:id', async (req, res) => {
     const { rows, ...dataset } = await load(req);
     const [targets] = await Promise.all([
-      python.run('targets', { ...dataset, rows }),
+      ml('targets', { ...dataset, rows }),
       db.collection('datasets').updateOne({ _id: dataset._id }, { $set: { openedAt: Date.now() } }),
     ]);
     res.json({ ...describe(dataset), targets });
@@ -82,7 +82,7 @@ function datasetRoutes(db, python) {
   router.get('/:id/analysis', async (req, res) => {
     const dataset = await load(req);
     const target = String(req.query.target ?? dataset.target);
-    res.json(await python.run('analyse', dataset, { target, x: axis(req.query.x), y: axis(req.query.y) }));
+    res.json(await ml('analyse', dataset, { target, x: axis(req.query.x), y: axis(req.query.y) }));
   });
 
   router.delete('/:id', async (req, res) => {
@@ -94,7 +94,7 @@ function datasetRoutes(db, python) {
     const dataset = await load(req);
     const { target, method } = req.body ?? {};
     const features = Array.isArray(req.body?.features) ? [...new Set(req.body.features.map(String))] : [];
-    const result = await python.run('train', dataset, { target: String(target), features, method: String(method) });
+    const result = await ml('train', dataset, { target: String(target), features, method: String(method) });
     const model = { userId: req.user._id, datasetId: dataset._id, target, method, features, result, createdAt: Date.now() };
     await db.collection('models').insertOne(model);
     res.status(201).json(describe(model));

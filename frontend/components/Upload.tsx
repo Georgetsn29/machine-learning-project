@@ -5,7 +5,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { api, messageOf } from '@/lib/api';
 import { SheetWithPeach } from './art';
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 
 export function Upload() {
   const router = useRouter();
@@ -16,7 +16,7 @@ export function Upload() {
 
   async function send(file?: File) {
     if (!file || busy) return;
-    if (file.size > MAX_BYTES) return setError('ფაილი 5 MB-ზე დიდია.');
+    if (file.size > MAX_BYTES) return setError('ფაილი 4 MB-ზე დიდია.');
     setBusy(true);
     setError('');
     try {
@@ -48,7 +48,7 @@ export function Upload() {
         <input ref={input} type="file" accept=".csv,text/csv" hidden onChange={(event) => { send(event.target.files?.[0]); event.target.value = ''; }} />
         <button className="button" onClick={() => input.current?.click()} disabled={busy}>{busy ? 'იტვირთება…' : 'ფაილის არჩევა'}</button>
         <p className="error" role="alert">{error}</p>
-        <p className="small muted">მაქსიმუმ 5 MB</p>
+        <p className="small muted">მაქსიმუმ 4 MB</p>
       </div>
     </section>
   );

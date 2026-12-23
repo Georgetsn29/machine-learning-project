@@ -1,6 +1,6 @@
 import { createApp } from './app.js';
 import { openDatabase } from './db.js';
-import { startPython } from './python.js';
+import { connectMl } from './ml.js';
 
 const port = Number(process.env.PORT ?? 4000);
 
@@ -12,7 +12,12 @@ try {
   process.exit(1);
 }
 
-createApp(db, startPython()).listen(port, '127.0.0.1', (error) => {
-  if (error) throw error;
-  console.log(`Backend: http://127.0.0.1:${port}`);
-});
+const app = createApp(db, connectMl());
+export default app; // Vercel runs the exported app itself
+
+if (!process.env.VERCEL) {
+  app.listen(port, '127.0.0.1', (error) => {
+    if (error) throw error;
+    console.log(`Backend: http://127.0.0.1:${port}`);
+  });
+}
