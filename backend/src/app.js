@@ -7,11 +7,11 @@ import { deleteDataset, describe, findDataset, insertDataset, readRows, toId } f
 
 const PAGE_SIZE = 100;
 
-export function createApp(db, ml) {
+export function createApp(db, ml, sendCode) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '100kb' }));
-  app.use('/api/auth', authRoutes(db));
+  app.use('/api/auth', authRoutes(db, sendCode));
   app.use('/api/datasets', requireUser(db), datasetRoutes(db, ml));
   app.use('/api/models', requireUser(db), modelRoutes(db));
 

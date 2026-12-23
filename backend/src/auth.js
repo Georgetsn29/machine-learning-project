@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { Router } from 'express';
 import { HttpError } from './errors.js';
@@ -7,7 +7,12 @@ import { addSamples } from './samples.js';
 const hashPassword = promisify(scrypt);
 const COOKIE = 'session';
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const CODE_MS = 10 * 60 * 1000;
+const CODE_ATTEMPTS = 5;
+// Each registration sends an email, so there is a limit per address and per visitor.
+const CODES_PER_HOUR = { email: 5, ip: 30 };
 const DUPLICATE_KEY = 11000; // MongoDB's error code for a value that must be unique
+const TAKEN = 'ამ ელფოსტით ანგარიში უკვე არსებობს.';
 
 async function createPasswordRecord(password) {
   const salt = randomBytes(16);
@@ -48,7 +53,7 @@ export function requireUser(db) {
   };
 }
 
-export function authRoutes(db) {
+export function authRoutes(db, sendCode) {
   const router = Router();
 
   async function startSession(res, userId) {
@@ -71,13 +76,52 @@ export function authRoutes(db) {
     if (password.length < 8) throw new HttpError(400, 'პაროლში მინიმუმ 8 სიმბოლო უნდა იყოს.');
     if (password.length > 200) throw new HttpError(400, 'პაროლი ძალიან გრძელია.');
 
-    const user = { name, email, password: await createPasswordRecord(password) };
+    if (await db.collection('users').findOne({ email })) throw new HttpError(409, TAKEN);
+
+    // The account is created only after the emailed code comes back, in /register/verify.
+    // The random id ties the code to this browser, so nobody else can swap in their own password.
+    const code = String(randomInt(1_000_000)).padStart(6, '0');
+    const ip = process.env.VERCEL ? req.headers['x-real-ip'] : undefined;
+    const [passwordRecord, codeRecord] = await Promise.all([createPasswordRecord(password), createPasswordRecord(code)]);
+    const signups = db.collection('signups');
+    const _id = randomBytes(16).toString('hex');
+    await signups.insertOne({ _id, name, email, password: passwordRecord, code: codeRecord, attempts: 0, createdAt: new Date(), ...(ip && { ip }) });
+    try {
+      const [byEmail, byIp] = await Promise.all([signups.countDocuments({ email }), ip ? signups.countDocuments({ ip }) : 0]);
+      if (byEmail > CODES_PER_HOUR.email || byIp > CODES_PER_HOUR.ip) throw new HttpError(429, 'კოდი ძალიან ბევრჯერ მოითხოვე. სცადე ერთ საათში.');
+      await sendCode(email, code);
+    } catch (error) {
+      await signups.deleteOne({ _id });
+      throw error;
+    }
+    res.status(202).json({ signup: _id, email });
+  });
+
+  router.post('/register/verify', async (req, res) => {
+    const signups = db.collection('signups');
+    const _id = String(req.body?.signup ?? '');
+    // Counting the attempt before checking it keeps parallel guesses within the limit.
+    const signup = await signups.findOneAndUpdate(
+      { _id, attempts: { $lt: CODE_ATTEMPTS }, createdAt: { $gt: new Date(Date.now() - CODE_MS) } },
+      { $inc: { attempts: 1 } },
+      { returnDocument: 'after' },
+    );
+    if (!signup) throw new HttpError(410, 'ეს კოდი აღარ მოქმედებს. მოითხოვე ახალი.');
+    if (!await passwordMatches(String(req.body?.code ?? '').slice(0, 20), signup.code)) {
+      throw signup.attempts < CODE_ATTEMPTS
+        ? new HttpError(400, 'კოდი არასწორია. შეამოწმე და თავიდან ჩაწერე.')
+        : new HttpError(410, 'კოდი ბევრჯერ შეიყვანე არასწორად. მოითხოვე ახალი.');
+    }
+
+    const { name, email, password } = signup;
+    const user = { name, email, password };
     try {
       await db.collection('users').insertOne(user);
     } catch (error) {
-      if (error.code === DUPLICATE_KEY) throw new HttpError(409, 'ამ ელფოსტით ანგარიში უკვე არსებობს.');
+      if (error.code === DUPLICATE_KEY) throw new HttpError(409, TAKEN);
       throw error;
     }
+    await signups.deleteMany({ email });
     await addSamples(db, user._id);
     await startSession(res, user._id);
     res.status(201).json({ name, email });

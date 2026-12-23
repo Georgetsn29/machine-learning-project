@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { openDatabase } from './db.js';
+import { connectMail } from './mail.js';
 import { connectMl } from './ml.js';
 
 const port = Number(process.env.PORT ?? 4000);
@@ -12,7 +13,7 @@ try {
   process.exit(1);
 }
 
-const app = createApp(db, connectMl());
+const app = createApp(db, connectMl(), connectMail());
 export default app; // Vercel runs the exported app itself
 
 if (!process.env.VERCEL) {

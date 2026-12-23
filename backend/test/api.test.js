@@ -3,15 +3,20 @@ import { after, before, describe, test } from 'node:test';
 import { ObjectId } from 'mongodb';
 import { createApp } from '../src/app.js';
 import { openDatabase } from '../src/db.js';
+import { HttpError } from '../src/errors.js';
 import { connectMl } from '../src/ml.js';
 import { startMl } from './start-ml.js';
 
 // Needs a running MongoDB; works in its own temporary database and removes it at the end.
 let service, server, base, mongo, db;
+const codes = new Map(); // the last code "emailed" to each address
 before(async () => {
   service = await startMl();
   ({ client: mongo, db } = await openDatabase({ url: process.env.MONGODB_URL, name: `ml_project_test_${process.pid}` }));
-  server = createApp(db, connectMl({ url: service.url })).listen(0, '127.0.0.1');
+  server = createApp(db, connectMl({ url: service.url }), async (email, code) => {
+    if (email.startsWith('unreachable')) throw new HttpError(502, 'no');
+    codes.set(email, code);
+  }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${server.address().port}/api`;
 });
@@ -37,20 +42,29 @@ function client() {
   };
 }
 
+const wrong = (code) => (code === '000000' ? '111111' : '000000');
+
+async function signUp(call, email, password = 'long-enough') {
+  const { status, data } = await call('POST', '/auth/register', { name: 'ტესტი', email, password });
+  assert.equal(status, 202);
+  return { signup: data.signup, code: codes.get(data.email) };
+}
+
 async function member(email) {
   const call = client();
-  const answer = await call('POST', '/auth/register', { name: 'ტესტი', email, password: 'long-enough' });
-  assert.equal(answer.status, 201);
+  assert.equal((await call('POST', '/auth/register/verify', await signUp(call, email))).status, 201);
   return call;
 }
 
 // Each test has its own user, so they can run side by side. A distant database makes that worthwhile.
-describe('api', { concurrency: 4 }, () => {
+describe('api', { concurrency: 8 }, () => {
   test('register, log out, log in', async () => {
     const call = client();
     assert.equal((await call('GET', '/auth/me')).status, 401);
     assert.equal((await call('POST', '/auth/register', { name: 'ა', email: 'a@example.com', password: 'short' })).status, 400);
-    const created = await call('POST', '/auth/register', { name: 'ა', email: 'A@Example.com', password: 'long-enough' });
+    const started = await signUp(call, 'A@Example.com');
+    assert.equal((await call('GET', '/auth/me')).status, 401);
+    const created = await call('POST', '/auth/register/verify', started);
     assert.equal(created.status, 201);
     assert.match(created.set, /HttpOnly/);
     assert.equal((await client()('POST', '/auth/register', { name: 'ბ', email: 'a@example.com', password: 'long-enough' })).status, 409);
@@ -59,7 +73,42 @@ describe('api', { concurrency: 4 }, () => {
     assert.equal((await call('POST', '/auth/login', { email: 'a@example.com', password: 'wrong-password' })).status, 401);
     assert.equal((await call('POST', '/auth/login', { email: 'nobody@example.com', password: 'long-enough' })).status, 401);
     assert.equal((await call('POST', '/auth/login', { email: 'a@example.com', password: 'long-enough' })).status, 200);
-    assert.deepEqual((await call('GET', '/auth/me')).data, { name: 'ა', email: 'a@example.com' });
+    assert.deepEqual((await call('GET', '/auth/me')).data, { name: 'ტესტი', email: 'a@example.com' });
+  });
+
+  test('no account without the right code', async () => {
+    const call = client();
+    const email = 'code@example.com';
+    const verify = async (body) => (await call('POST', '/auth/register/verify', body)).status;
+    const first = await signUp(call, email);
+    assert.equal(await verify({ signup: first.signup, code: { $ne: '' } }), 400);
+    assert.equal(await verify({ signup: { $ne: '' }, code: first.code }), 410);
+    const guesses = await Promise.all(Array.from({ length: 8 }, () => verify({ signup: first.signup, code: wrong(first.code) })));
+    assert.equal(guesses.filter((status) => status === 400).length, 3);
+    assert.equal(await verify(first), 410, 'the right code comes too late');
+
+    const old = await signUp(call, email);
+    await db.collection('signups').updateOne({ _id: old.signup }, { $set: { createdAt: new Date(Date.now() - 11 * 60 * 1000) } });
+    assert.equal(await verify(old), 410);
+    assert.equal(await db.collection('users').countDocuments({ email }), 0);
+
+    // Someone else starting with the same address does not get their password in.
+    const mine = await signUp(call, email, 'my-own-password');
+    const theirs = await signUp(client(), email, 'their-password');
+    if (mine.code !== theirs.code) assert.equal(await verify({ signup: mine.signup, code: theirs.code }), 400);
+    assert.equal(await verify(mine), 201);
+    assert.equal(await verify(theirs), 410);
+    assert.equal((await client()('POST', '/auth/login', { email, password: 'their-password' })).status, 401);
+  });
+
+  test('codes are limited per address, and a failed email leaves nothing behind', async () => {
+    const call = client();
+    const register = async (email) => (await call('POST', '/auth/register', { name: 'ა', email, password: 'long-enough' })).status;
+    const statuses = await Promise.all(Array.from({ length: 5 }, () => register('many@example.com')));
+    assert.deepEqual(statuses, Array(5).fill(202));
+    assert.equal(await register('many@example.com'), 429);
+    assert.equal(await register('unreachable@example.com'), 502);
+    assert.equal(await db.collection('signups').countDocuments({ email: 'unreachable@example.com' }), 0);
   });
 
   test('every sample can be analysed and beats the baseline', async () => {

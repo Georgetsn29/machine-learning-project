@@ -8,7 +8,7 @@ export default function RegisterPage() {
       action="register"
       title="რეგისტრაცია"
       lead="ანგარიში გჭირდება, რომ მონაცემები შეინახო."
-      button="ანგარიშის შექმნა"
+      button="გაგრძელება"
       footer={<>უკვე გაქვს ანგარიში? <Link href="/login">შედი</Link></>}
       scene={<LearningScene />}
     >
