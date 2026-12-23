@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AuthPage } from '@/components/AuthPage';
+import { CodeInput } from '@/components/CodeInput';
 import { LearningScene } from '@/components/art';
 import { api, messageOf } from '@/lib/api';
 import { clearSignup, loadSignup, saveSignup, type Signup } from '@/lib/signup';
@@ -39,7 +40,8 @@ export default function VerifyPage() {
     } catch (reason) {
       setError(messageOf(reason));
       setBusy(false);
-      input.current?.select();
+      setCode('');
+      input.current?.focus();
     }
   }
 
@@ -70,19 +72,10 @@ export default function VerifyPage() {
       scene={<LearningScene />}
     >
       <form onSubmit={submit}>
-        <label className="field">კოდი
-          <input
-            ref={input}
-            className="code-input"
-            value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]{6}"
-            title="6 ციფრი"
-            required
-          />
-        </label>
+        <div className="field">
+          <label htmlFor="code">კოდი</label>
+          <CodeInput ref={input} value={code} onChange={setCode} />
+        </div>
         <p className="error" role="alert">{error}</p>
         <button className="button" disabled={busy || !signup}>{busy ? 'ერთი წამით…' : 'დადასტურება'}</button>
       </form>

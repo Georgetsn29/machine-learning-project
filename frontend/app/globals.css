@@ -71,7 +71,16 @@ input:not([type='checkbox']), select {
 .auth-main { flex: 1 1 360px; min-width: 0; padding: 40px clamp(24px, 6vw, 88px); display: flex; flex-direction: column; justify-content: center; gap: 28px; }
 .auth-title { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
 .address { color: var(--ink); overflow-wrap: anywhere; }
-.code-input { font-size: 26px; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+.code { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 56px)); gap: 10px; width: fit-content; max-width: 100%; }
+.code input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: text; }
+.code-box {
+  width: 56px; max-width: 100%; height: 62px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--rule); border-radius: 8px; background: #fff; font-size: 26px; font-weight: 500;
+}
+.code input:focus ~ .code-next { border-color: var(--action); outline: 3px solid #a9b8e0; }
+.code input:focus ~ .code-next:empty::after { content: ''; width: 2px; height: 28px; background: var(--action); animation: caret 1.1s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .code-next::after { animation: none !important; } }
 .code-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
 a.text-button { display: inline-flex; align-items: center; }
 .auth form { display: flex; flex-direction: column; gap: 18px; }
