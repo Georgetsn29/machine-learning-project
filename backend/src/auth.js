@@ -62,6 +62,25 @@ export function authRoutes(db, sendCode) {
     res.cookie(COOKIE, token, { ...cookieOptions, maxAge: SESSION_MS });
   }
 
+  // The account is created only after the emailed code comes back, in /register/verify.
+  // The random id ties the code to this browser, so nobody else can swap in their own password.
+  async function emailCode(req, { name, email, password }) {
+    const code = String(randomInt(1_000_000)).padStart(6, '0');
+    const ip = process.env.VERCEL ? req.headers['x-real-ip'] : undefined;
+    const signups = db.collection('signups');
+    const _id = randomBytes(16).toString('hex');
+    await signups.insertOne({ _id, name, email, password, code: await createPasswordRecord(code), attempts: 0, createdAt: new Date(), ...(ip && { ip }) });
+    try {
+      const [byEmail, byIp] = await Promise.all([signups.countDocuments({ email }), ip ? signups.countDocuments({ ip }) : 0]);
+      if (byEmail > CODES_PER_HOUR.email || byIp > CODES_PER_HOUR.ip) throw new HttpError(429, 'კოდი ძალიან ბევრჯერ მოითხოვე. სცადე ერთ საათში.');
+      await sendCode(email, code);
+    } catch (error) {
+      await signups.deleteOne({ _id });
+      throw error;
+    }
+    return { signup: _id, email };
+  }
+
   function readCredentials(body) {
     const email = String(body?.email ?? '').trim().toLowerCase();
     const password = String(body?.password ?? '');
@@ -78,23 +97,15 @@ export function authRoutes(db, sendCode) {
 
     if (await db.collection('users').findOne({ email })) throw new HttpError(409, TAKEN);
 
-    // The account is created only after the emailed code comes back, in /register/verify.
-    // The random id ties the code to this browser, so nobody else can swap in their own password.
-    const code = String(randomInt(1_000_000)).padStart(6, '0');
-    const ip = process.env.VERCEL ? req.headers['x-real-ip'] : undefined;
-    const [passwordRecord, codeRecord] = await Promise.all([createPasswordRecord(password), createPasswordRecord(code)]);
-    const signups = db.collection('signups');
-    const _id = randomBytes(16).toString('hex');
-    await signups.insertOne({ _id, name, email, password: passwordRecord, code: codeRecord, attempts: 0, createdAt: new Date(), ...(ip && { ip }) });
-    try {
-      const [byEmail, byIp] = await Promise.all([signups.countDocuments({ email }), ip ? signups.countDocuments({ ip }) : 0]);
-      if (byEmail > CODES_PER_HOUR.email || byIp > CODES_PER_HOUR.ip) throw new HttpError(429, 'კოდი ძალიან ბევრჯერ მოითხოვე. სცადე ერთ საათში.');
-      await sendCode(email, code);
-    } catch (error) {
-      await signups.deleteOne({ _id });
-      throw error;
-    }
-    res.status(202).json({ signup: _id, email });
+    res.status(202).json(await emailCode(req, { name, email, password: await createPasswordRecord(password) }));
+  });
+
+  // A new code for a registration that has already started.
+  router.post('/register/resend', async (req, res) => {
+    const signup = await db.collection('signups').findOne({ _id: String(req.body?.signup ?? '') });
+    if (!signup) throw new HttpError(410, 'რეგისტრაციის დრო ამოიწურა. დაიწყე თავიდან.');
+    const { name, email, password } = signup;
+    res.status(202).json(await emailCode(req, { name, email, password }));
   });
 
   router.post('/register/verify', async (req, res) => {

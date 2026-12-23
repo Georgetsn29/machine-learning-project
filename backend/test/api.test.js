@@ -92,6 +92,12 @@ describe('api', { concurrency: 8 }, () => {
     assert.equal(await verify(old), 410);
     assert.equal(await db.collection('users').countDocuments({ email }), 0);
 
+    const { status, data } = await call('POST', '/auth/register/resend', { signup: old.signup });
+    assert.equal(status, 202);
+    assert.notEqual(data.signup, old.signup);
+    assert.equal(await verify({ signup: data.signup, code: wrong(codes.get(email)) }), 400);
+    assert.equal((await call('POST', '/auth/register/resend', { signup: { $ne: '' } })).status, 410);
+
     // Someone else starting with the same address does not get their password in.
     const mine = await signUp(call, email, 'my-own-password');
     const theirs = await signUp(client(), email, 'their-password');
@@ -107,6 +113,8 @@ describe('api', { concurrency: 8 }, () => {
     const statuses = await Promise.all(Array.from({ length: 5 }, () => register('many@example.com')));
     assert.deepEqual(statuses, Array(5).fill(202));
     assert.equal(await register('many@example.com'), 429);
+    const { _id } = await db.collection('signups').findOne({ email: 'many@example.com' });
+    assert.equal((await call('POST', '/auth/register/resend', { signup: _id })).status, 429);
     assert.equal(await register('unreachable@example.com'), 502);
     assert.equal(await db.collection('signups').countDocuments({ email: 'unreachable@example.com' }), 0);
   });
