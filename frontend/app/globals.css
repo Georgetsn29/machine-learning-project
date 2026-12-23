@@ -40,6 +40,8 @@ svg { display: block; }
 }
 .button:hover { background: var(--action-dark); color: #fff; }
 .button:disabled { background: #6d7797; cursor: progress; }
+.button-outline { border: 2px solid var(--action); background: transparent; color: var(--action); }
+.button-outline:hover { border-color: var(--action-dark); background: var(--sky); color: var(--action-dark); }
 .button-danger { background: var(--danger); }
 .button-danger:hover { background: #822c14; }
 .text-button {
@@ -158,7 +160,7 @@ dialog { width: min(440px, calc(100vw - 32px)); padding: 28px; border: 0; border
 dialog::backdrop { background: rgb(43 42 58 / 45%); }
 dialog h2 { overflow-wrap: anywhere; }
 .countdown { font-variant-numeric: tabular-nums; }
-.dialog-actions { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: 8px; }
+.dialog-actions { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 8px; }
 .dialog-actions > * { align-self: center; }
 
 @media (max-width: 600px) {

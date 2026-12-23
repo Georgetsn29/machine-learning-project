@@ -66,7 +66,7 @@ export function IdleLogout() {
       <p>უმოქმედობის გამო ანგარიშიდან გამოხვალ <strong role="timer" className="countdown">{secondsLeft}</strong> წამში.</p>
       <div className="dialog-actions">
         <button className="button" onClick={stay}>დარჩენა</button>
-        <button className="text-button" onClick={() => logOut()}>გასვლა</button>
+        <button className="button button-outline" onClick={() => logOut()}>გასვლა</button>
       </div>
     </Dialog>
   );
