@@ -1,0 +1,58 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-23T06:25:27.397Z"
+ },
+ "title": "ML პროექტის საიტის დიზაინი",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "შესვლა",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Datasets.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1280,
+   "h": 1205,
+   "title": "მონაცემების სია",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Dataset.dc.html": {
+   "x": 4080,
+   "y": 0,
+   "w": 1280,
+   "h": 2302,
+   "title": "მონაცემთა ნაკრები",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Register.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "რეგისტრაცია",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Register.dc.html",
+  "Datasets.dc.html",
+  "Dataset.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

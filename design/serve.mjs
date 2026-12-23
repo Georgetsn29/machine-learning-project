@@ -1,0 +1,2 @@
+import http from 'node:http'; import { readFile } from 'node:fs/promises';
+http.createServer(async (q, r) => { try { const b = await readFile(new URL('./project' + new URL(q.url, 'http://x').pathname, import.meta.url)); r.writeHead(200, {'content-type':'text/html; charset=utf-8'}); r.end(String(b).replace('<head>', '<head><meta name=viewport content="width=device-width">')); } catch { r.writeHead(404); r.end(); } }).listen(4173, '127.0.0.1');

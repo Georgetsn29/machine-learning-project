@@ -1,0 +1,13 @@
+{
+  "name": "ml-project",
+  "private": true,
+  "workspaces": ["backend", "frontend"],
+  "scripts": {
+    "dev": "concurrently -k -n backend,frontend -c blue,magenta \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w frontend",
+    "start": "concurrently -k -n backend,frontend \"npm start -w backend\" \"npm start -w frontend\"",
+    "setup": "npm install && uv sync --directory ml",
+    "test": "concurrently -g -n node,python \"npm test -w backend\" \"uv run --directory ml test_ml.py\""
+  },
+  "devDependencies": { "concurrently": "^10.1.0" }
+}
